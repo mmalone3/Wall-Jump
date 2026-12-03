@@ -1,3 +1,6 @@
+<img width="1708" height="628" alt="image" src="https://github.com/user-attachments/assets/abc5dd56-248e-4712-9453-ebf895723fc6" />
+
+
 # Wall-Jump Prototype
 
 A browser-based platforming prototype about climbing through stages with wall jumps. The game is implemented as a single HTML file with a canvas-based game loop.
