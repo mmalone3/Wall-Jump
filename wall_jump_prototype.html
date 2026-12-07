@@ -1,0 +1,1954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Wall-Jump II: Ghostfall</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: #0b0f19;
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    input[type="range"] {
+      accent-color: #38bdf8;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen bg-[#0b0f19] text-slate-200">
+
+  <!-- Top HUD Bar -->
+  <header class="flex items-center justify-between gap-2 px-3 py-2 bg-slate-900/90 border-b border-slate-800 shrink-0 z-20">
+    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span class="inline-block w-2.5 h-2.5 rounded-sm bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+        <h1 class="hidden sm:block text-sm sm:text-base font-bold tracking-tight text-white truncate">Wall-Jump II: Ghostfall</h1>
+      </div>
+      <div class="flex items-center gap-1 bg-slate-800/80 rounded-lg p-0.5 border border-slate-700/60">
+        <button id="btn-prev-level" class="px-2 py-1 text-xs font-bold rounded-md text-slate-300 hover:text-white hover:bg-slate-700/60 transition-colors" title="Previous level">‹</button>
+        <button id="btn-levels" class="px-2.5 py-1 text-xs font-semibold rounded-md text-sky-300 hover:bg-slate-700/60 transition-colors flex items-center gap-1.5 max-w-[140px] sm:max-w-[180px]" title="Open all 50 levels + Endless">
+          <span id="hud-level-name" class="truncate">1. Chimney</span>
+          <span class="text-[10px] text-slate-400">▾</span>
+        </button>
+        <button id="btn-next-level" class="px-2 py-1 text-xs font-bold rounded-md text-slate-300 hover:text-white hover:bg-slate-700/60 transition-colors" title="Next level">›</button>
+      </div>
+      <button id="btn-endless" class="px-2 py-1 text-xs font-semibold rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-300 transition-colors shrink-0" title="Generate a brand-new random level">
+        ∞ Endless
+      </button>
+    </div>
+
+    <!-- Stats -->
+    <div class="flex items-center gap-2 sm:gap-4 text-xs sm:text-sm font-medium tabular-nums">
+      <div class="flex items-center gap-1 text-sky-300" title="Orbs collected">
+        <span class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
+        <span id="hud-orbs">0/0</span>
+      </div>
+      <div class="text-slate-300" title="Elapsed time">
+        <span id="hud-time">0.00s</span>
+      </div>
+      <div class="hidden md:block text-slate-400" title="Deaths">
+        Deaths: <span id="hud-deaths" class="text-rose-400">0</span>
+      </div>
+      <div class="hidden lg:block text-slate-400" title="Best time">
+        Best: <span id="hud-best" class="text-emerald-400">--</span>
+      </div>
+    </div>
+
+    <!-- Action Controls -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btn-tuner" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition-colors" title="Tune physics parameters">
+        Physics
+      </button>
+      <button id="btn-mute" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition-colors" title="Toggle sound">
+        SFX: On
+      </button>
+      <button id="btn-restart" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 transition-colors" title="Restart level (R)">
+        Reset
+      </button>
+    </div>
+  </header>
+
+
+
+  <!-- Main Stage -->
+  <main class="relative flex-1 min-h-0 w-full overflow-hidden" id="stage-container">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Level Select Drawer (50 Levels + Endless) -->
+    <aside id="level-drawer" class="hidden absolute top-3 left-3 w-72 sm:w-80 max-h-[75vh] overflow-y-auto bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-xl p-3.5 shadow-2xl z-30 text-xs">
+      <div class="flex items-center justify-between mb-2.5">
+        <span class="font-semibold text-white">Select Level (50 Stages + ∞)</span>
+        <button id="btn-close-levels" class="text-slate-400 hover:text-white font-bold px-1.5">✕</button>
+      </div>
+      <div id="level-grid" class="grid grid-cols-5 gap-1.5 mb-3"></div>
+      <button id="btn-drawer-endless" class="w-full py-2 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-semibold transition-colors">
+        + Generate Endless Level (∞)
+      </button>
+    </aside>
+
+    <!-- Physics Tuner Drawer -->
+    <aside id="tuner-panel" class="hidden absolute top-3 right-3 w-64 bg-slate-900/95 backdrop-blur-md border border-slate-700/80 rounded-xl p-3.5 shadow-2xl z-30 text-xs">
+      <div class="flex items-center justify-between mb-3">
+        <span class="font-semibold text-white">Physics Tuner</span>
+        <button id="btn-tuner-reset" class="text-sky-400 hover:text-sky-300 font-medium">Defaults</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <div class="flex justify-between text-slate-300 mb-1">
+            <label for="slider-gravity">Gravity</label>
+            <span id="val-gravity" class="tabular-nums text-sky-300">1550</span>
+          </div>
+          <input id="slider-gravity" type="range" min="900" max="2400" step="50" value="1550" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-slate-300 mb-1">
+            <label for="slider-slide">Wall Slide Cap</label>
+            <span id="val-slide" class="tabular-nums text-sky-300">140</span>
+          </div>
+          <input id="slider-slide" type="range" min="40" max="320" step="10" value="140" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-slate-300 mb-1">
+            <label for="slider-kick">Wall Kick X</label>
+            <span id="val-kick" class="tabular-nums text-sky-300">430</span>
+          </div>
+          <input id="slider-kick" type="range" min="260" max="620" step="10" value="430" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-slate-300 mb-1">
+            <label for="slider-jump">Jump Velocity</label>
+            <span id="val-jump" class="tabular-nums text-sky-300">560</span>
+          </div>
+          <input id="slider-jump" type="range" min="400" max="760" step="10" value="560" class="w-full" />
+        </div>
+      </div>
+      <p class="mt-3 pt-2 border-t border-slate-800 text-[11px] text-slate-400 leading-snug">
+        Includes 90ms coyote time, 110ms jump buffer, and variable jump height.
+      </p>
+    </aside>
+
+    <!-- Level Complete / Pause Overlay -->
+    <div id="overlay-modal" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 z-30">
+      <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-6 text-center shadow-2xl">
+        <div id="modal-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 mb-3">
+          Stage Clear
+        </div>
+        <h2 id="modal-title" class="text-xl font-bold text-white mb-1">Summit Reached!</h2>
+        <p id="modal-subtitle" class="text-sm text-slate-400 mb-5">Clean wall kicks.</p>
+        <div class="grid grid-cols-3 gap-2 mb-5 bg-slate-800/70 rounded-xl p-3 border border-slate-700/60 text-xs">
+          <div>
+            <div class="text-slate-400">Time</div>
+            <div id="modal-time" class="text-base font-bold text-white tabular-nums">0.00s</div>
+          </div>
+          <div>
+            <div class="text-slate-400">Orbs</div>
+            <div id="modal-orbs" class="text-base font-bold text-amber-300 tabular-nums">0/0</div>
+          </div>
+          <div>
+            <div class="text-slate-400">Deaths</div>
+            <div id="modal-deaths" class="text-base font-bold text-rose-400 tabular-nums">0</div>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <button id="modal-retry" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm font-semibold text-white transition-colors">
+            Replay
+          </button>
+          <button id="modal-next" class="flex-1 py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-sm font-semibold text-slate-950 transition-colors">
+            Next Level
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Controls Hint (Desktop) -->
+    <div class="hidden md:flex items-center gap-3 absolute bottom-3 left-3 px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 text-[11px] text-slate-400 pointer-events-none z-10">
+      <span><strong class="text-slate-200">A/D</strong> or <strong class="text-slate-200">←/→</strong> Move</span>
+      <span>•</span>
+      <span><strong class="text-slate-200">Space / W / ↑</strong> Jump &amp; Wall-Kick</span>
+      <span>•</span>
+      <span><strong class="text-slate-200">R</strong> Reset</span>
+      <span>•</span>
+      <span class="text-fuchsia-300">Watch for bombs, darts, rings, hunters &amp; beams</span>
+    </div>
+
+    <!-- Touch / On-Screen Controls -->
+    <div id="touch-controls" class="md:hidden absolute bottom-3 inset-x-3 flex items-end justify-between pointer-events-none z-20">
+      <div class="flex gap-2 pointer-events-auto">
+        <button id="touch-left" class="w-14 h-14 rounded-2xl bg-slate-800/80 active:bg-sky-500/40 border border-slate-600/80 flex items-center justify-center text-white text-xl font-bold shadow-lg" aria-label="Move Left">
+          ←
+        </button>
+        <button id="touch-right" class="w-14 h-14 rounded-2xl bg-slate-800/80 active:bg-sky-500/40 border border-slate-600/80 flex items-center justify-center text-white text-xl font-bold shadow-lg" aria-label="Move Right">
+          →
+        </button>
+      </div>
+      <button id="touch-jump" class="pointer-events-auto w-16 h-16 rounded-2xl bg-sky-500/30 active:bg-sky-400/60 border border-sky-400/70 flex items-center justify-center text-sky-100 text-xs font-bold tracking-wide shadow-lg" aria-label="Jump">
+        JUMP
+      </button>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // --- Web Audio Synthesizer (no external sound files) ---
+      const AudioFX = {
+        ctx: null,
+        muted: false,
+        lastSlideTick: 0,
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        },
+        playTone(freqStart, freqEnd, duration, type = 'triangle', gainVal = 0.12) {
+          if (this.muted || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freqStart, now);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+            gain.gain.setValueAtTime(gainVal, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+          } catch (_) {}
+        },
+        jump() { this.playTone(260, 540, 0.11, 'triangle', 0.12); },
+        wallKick() { this.playTone(340, 720, 0.13, 'square', 0.08); },
+        orb() {
+          this.playTone(660, 990, 0.09, 'sine', 0.12);
+          setTimeout(() => this.playTone(990, 1320, 0.1, 'sine', 0.1), 50);
+        },
+        die() { this.playTone(220, 55, 0.22, 'sawtooth', 0.13); },
+        win() {
+          [523, 659, 784, 1046].forEach((f, i) => {
+            setTimeout(() => this.playTone(f, f * 1.04, 0.14, 'triangle', 0.11), i * 70);
+          });
+        },
+        slideTick(nowMs) {
+          if (nowMs - this.lastSlideTick > 95) {
+            this.lastSlideTick = nowMs;
+            this.playTone(120, 90, 0.03, 'triangle', 0.03);
+          }
+        }
+      };
+
+      // --- Physics Config ---
+      const DEFAULT_PHYSICS = {
+        gravity: 1550,
+        wallSlideMax: 140,
+        wallKickX: 430,
+        jumpVel: 560,
+        moveAccel: 2600,
+        airAccel: 1950,
+        maxSpeedX: 330,
+        friction: 2400,
+        coyoteTime: 0.09,
+        jumpBuffer: 0.11,
+        wallStickTime: 0.08,
+        wallLockTime: 0.13
+      };
+      const physics = { ...DEFAULT_PHYSICS };
+
+      // --- Level Definitions ---
+      const LEVELS = [
+        {
+          name: '1. Chimney',
+          worldW: 800,
+          worldH: 960,
+          spawn: { x: 140, y: 860 },
+          goal: { x: 640, y: 120, r: 22 },
+          platforms: [
+            { x: 0, y: 920, w: 800, h: 40 },
+            { x: 0, y: 0, w: 32, h: 960 },
+            { x: 768, y: 0, w: 32, h: 960 },
+            { x: 0, y: 0, w: 800, h: 32 },
+            { x: 250, y: 820, w: 90, h: 24 },
+            { x: 340, y: 420, w: 36, h: 424 },
+            { x: 480, y: 340, w: 36, h: 460 },
+            { x: 200, y: 340, w: 176, h: 28 },
+            { x: 140, y: 130, w: 32, h: 238 },
+            { x: 280, y: 180, w: 32, h: 160 },
+            { x: 540, y: 170, w: 228, h: 28 }
+          ],
+          hazards: [
+            { x: 516, y: 904, w: 252, h: 16 }
+          ],
+          orbs: [
+            { x: 428, y: 660 },
+            { x: 428, y: 460 },
+            { x: 226, y: 230 },
+            { x: 440, y: 120 }
+          ]
+        },
+        {
+          name: '2. Neon Shaft',
+          worldW: 840,
+          worldH: 1120,
+          spawn: { x: 90, y: 1020 },
+          goal: { x: 730, y: 115, r: 22 },
+          platforms: [
+            { x: 0, y: 1080, w: 840, h: 40 },
+            { x: 0, y: 0, w: 32, h: 1120 },
+            { x: 808, y: 0, w: 32, h: 1120 },
+            { x: 0, y: 0, w: 840, h: 32 },
+            { x: 190, y: 800, w: 34, h: 280 },
+            { x: 350, y: 650, w: 34, h: 300 },
+            { x: 520, y: 520, w: 34, h: 320 },
+            { x: 520, y: 520, w: 180, h: 26 },
+            { x: 666, y: 240, w: 34, h: 280 },
+            { x: 460, y: 160, w: 34, h: 280 },
+            { x: 260, y: 120, w: 34, h: 260 },
+            { x: 640, y: 170, w: 168, h: 28 }
+          ],
+          hazards: [
+            { x: 224, y: 1064, w: 584, h: 16 },
+            { x: 178, y: 860, w: 12, h: 90 },
+            { x: 508, y: 620, w: 12, h: 100 },
+            { x: 494, y: 32, w: 110, h: 14 }
+          ],
+          orbs: [
+            { x: 285, y: 870 },
+            { x: 450, y: 690 },
+            { x: 580, y: 380 },
+            { x: 375, y: 220 }
+          ]
+        },
+        {
+          name: '3. Skyline',
+          worldW: 880,
+          worldH: 1220,
+          spawn: { x: 110, y: 1120 },
+          goal: { x: 120, y: 120, r: 22 },
+          platforms: [
+            { x: 0, y: 1180, w: 880, h: 40 },
+            { x: 0, y: 0, w: 32, h: 1220 },
+            { x: 848, y: 0, w: 32, h: 1220 },
+            { x: 0, y: 0, w: 880, h: 32 },
+            { x: 32, y: 1140, w: 150, h: 40 },
+            { x: 270, y: 850, w: 34, h: 200, dx: 0, dy: -110, speed: 1.5, phase: 0 },
+            { x: 450, y: 680, w: 36, h: 360 },
+            { x: 620, y: 480, w: 34, h: 240, dx: 90, dy: 0, speed: 1.8, phase: 1.2 },
+            { x: 690, y: 430, w: 158, h: 26 },
+            { x: 540, y: 170, w: 34, h: 240 },
+            { x: 360, y: 140, w: 34, h: 240, dx: 0, dy: 80, speed: 2.0, phase: 0.5 },
+            { x: 32, y: 170, w: 180, h: 28 }
+          ],
+          hazards: [
+            { x: 182, y: 1164, w: 666, h: 16 },
+            { x: 438, y: 740, w: 12, h: 110 },
+            { x: 528, y: 230, w: 12, h: 90 }
+          ],
+          orbs: [
+            { x: 375, y: 890 },
+            { x: 560, y: 620 },
+            { x: 760, y: 360 },
+            { x: 455, y: 220 },
+            { x: 260, y: 130 }
+          ]
+        },
+        {
+          name: '4. Gauntlet',
+          worldW: 880,
+          worldH: 1280,
+          spawn: { x: 90, y: 1180 },
+          goal: { x: 760, y: 115, r: 22 },
+          platforms: [
+            { x: 0, y: 1240, w: 880, h: 40 },
+            { x: 0, y: 0, w: 32, h: 1280 },
+            { x: 848, y: 0, w: 32, h: 1280 },
+            { x: 0, y: 0, w: 880, h: 32 },
+            // Start platform
+            { x: 32, y: 1200, w: 140, h: 40 },
+            // Lower horizontal wall-kick corridor
+            { x: 240, y: 980, w: 34, h: 200 },
+            { x: 390, y: 900, w: 34, h: 220 },
+            { x: 540, y: 820, w: 34, h: 240 },
+            // Safe mid-level perch
+            { x: 660, y: 790, w: 188, h: 28 },
+            // Mid-to-upper reverse climb
+            { x: 610, y: 480, w: 34, h: 260 },
+            { x: 450, y: 380, w: 34, h: 280 },
+            { x: 280, y: 280, w: 34, h: 280 },
+            // Top bridge & final chimney
+            { x: 110, y: 320, w: 170, h: 26 },
+            { x: 110, y: 110, w: 32, h: 210 },
+            { x: 260, y: 150, w: 32, h: 170 },
+            // Final dash & goal ledge
+            { x: 440, y: 200, w: 110, h: 24 },
+            { x: 680, y: 165, w: 168, h: 28 }
+          ],
+          hazards: [
+            { x: 172, y: 1224, w: 676, h: 16 },
+            { x: 228, y: 1030, w: 12, h: 80 },
+            { x: 528, y: 870, w: 12, h: 90 },
+            { x: 438, y: 440, w: 12, h: 100 },
+            { x: 292, y: 32, w: 120, h: 14 }
+          ],
+          orbs: [
+            { x: 315, y: 1020 },
+            { x: 470, y: 930 },
+            { x: 750, y: 740 },
+            { x: 530, y: 500 },
+            { x: 195, y: 190 }
+          ]
+        },
+        {
+          name: '5. Pendulum',
+          worldW: 900,
+          worldH: 1320,
+          spawn: { x: 435, y: 1220 },
+          goal: { x: 450, y: 110, r: 22 },
+          platforms: [
+            { x: 0, y: 1280, w: 900, h: 40 },
+            { x: 0, y: 0, w: 32, h: 1320 },
+            { x: 868, y: 0, w: 32, h: 1320 },
+            { x: 0, y: 0, w: 900, h: 32 },
+            // Center start island
+            { x: 360, y: 1240, w: 180, h: 40 },
+            // Opposing vertical moving pillars
+            { x: 240, y: 960, w: 34, h: 220, dx: 0, dy: -110, speed: 1.6, phase: 0 },
+            { x: 626, y: 850, w: 34, h: 220, dx: 0, dy: 110, speed: 1.6, phase: 0 },
+            // Center divider
+            { x: 433, y: 690, w: 34, h: 320 },
+            // Horizontal sweeping walls
+            { x: 140, y: 460, w: 34, h: 200, dx: 120, dy: 0, speed: 1.5, phase: 0 },
+            { x: 726, y: 460, w: 34, h: 200, dx: -120, dy: 0, speed: 1.5, phase: 0 },
+            // Upper static anchor & moving elevator
+            { x: 290, y: 210, w: 34, h: 220 },
+            { x: 576, y: 210, w: 34, h: 220 },
+            { x: 433, y: 240, w: 34, h: 160, dx: 0, dy: -70, speed: 1.9, phase: 1.0 },
+            // Summit platform
+            { x: 360, y: 155, w: 180, h: 26 }
+          ],
+          hazards: [
+            { x: 32, y: 1264, w: 328, h: 16 },
+            { x: 540, y: 1264, w: 328, h: 16 },
+            { x: 421, y: 740, w: 12, h: 90 },
+            { x: 467, y: 740, w: 12, h: 90 }
+          ],
+          orbs: [
+            { x: 335, y: 990 },
+            { x: 565, y: 920 },
+            { x: 260, y: 540 },
+            { x: 640, y: 540 },
+            { x: 375, y: 270 }
+          ]
+        },
+        {
+          name: '6. Apex',
+          worldW: 920,
+          worldH: 1440,
+          spawn: { x: 100, y: 1340 },
+          goal: { x: 460, y: 110, r: 24 },
+          platforms: [
+            { x: 0, y: 1400, w: 920, h: 40 },
+            { x: 0, y: 0, w: 32, h: 1440 },
+            { x: 888, y: 0, w: 32, h: 1440 },
+            { x: 0, y: 0, w: 920, h: 32 },
+            // Start pad
+            { x: 32, y: 1360, w: 140, h: 40 },
+            // Lower zig-zag
+            { x: 240, y: 1140, w: 34, h: 210 },
+            { x: 400, y: 1020, w: 34, h: 230 },
+            { x: 570, y: 900, w: 34, h: 240 },
+            // Moving bridge-wall
+            { x: 700, y: 720, w: 34, h: 200, dx: 0, dy: -90, speed: 1.8, phase: 0.4 },
+            { x: 760, y: 780, w: 128, h: 26 },
+            // Mid-upper twin-shaft
+            { x: 540, y: 450, w: 34, h: 280 },
+            { x: 370, y: 370, w: 34, h: 290 },
+            // Moving horizontal shuttle
+            { x: 160, y: 240, w: 34, h: 200, dx: 90, dy: 0, speed: 1.7, phase: 0 },
+            // Final twin pillars to center summit
+            { x: 310, y: 110, w: 32, h: 210 },
+            { x: 578, y: 110, w: 32, h: 210 },
+            { x: 380, y: 160, w: 160, h: 26 }
+          ],
+          hazards: [
+            { x: 172, y: 1384, w: 716, h: 16 },
+            { x: 388, y: 1080, w: 12, h: 90 },
+            { x: 558, y: 950, w: 12, h: 90 },
+            { x: 528, y: 520, w: 12, h: 100 },
+            { x: 358, y: 430, w: 12, h: 100 },
+            { x: 342, y: 32, w: 236, h: 14 }
+          ],
+          orbs: [
+            { x: 320, y: 1180 },
+            { x: 485, y: 1020 },
+            { x: 790, y: 690 },
+            { x: 455, y: 520 },
+            { x: 250, y: 310 },
+            { x: 460, y: 215 }
+          ]
+        },
+        {
+          name: '7. Furnace',
+          worldW: 900,
+          worldH: 1360,
+          spawn: { x: 100, y: 1260 },
+          goal: { x: 775, y: 120, r: 22 },
+          platforms: [
+            { x: 0, y: 1320, w: 900, h: 40 },
+            { x: 0, y: 0, w: 32, h: 1360 },
+            { x: 868, y: 0, w: 32, h: 1360 },
+            { x: 0, y: 0, w: 900, h: 32 },
+            // Start pad
+            { x: 32, y: 1280, w: 140, h: 40 },
+            // Narrow twin-wall chimney 1
+            { x: 230, y: 900, w: 32, h: 340 },
+            { x: 375, y: 840, w: 32, h: 350 },
+            // Upper-mid bridge
+            { x: 375, y: 840, w: 170, h: 26 },
+            // Moving vertical wall across spike pit
+            { x: 640, y: 680, w: 34, h: 200, dx: 0, dy: -100, speed: 1.7, phase: 0.3 },
+            // Right wall-kick ladder
+            { x: 730, y: 400, w: 32, h: 260 },
+            { x: 560, y: 320, w: 32, h: 270 },
+            // Top horizontal chute
+            { x: 380, y: 220, w: 180, h: 26 },
+            { x: 380, y: 110, w: 32, h: 110 },
+            { x: 540, y: 110, w: 32, h: 110 },
+            // Goal ledge
+            { x: 690, y: 170, w: 178, h: 28 }
+          ],
+          hazards: [
+            { x: 172, y: 1304, w: 696, h: 16 },
+            { x: 218, y: 970, w: 12, h: 90 },
+            { x: 545, y: 840, w: 110, h: 14 },
+            { x: 718, y: 460, w: 12, h: 80 },
+            { x: 572, y: 32, w: 130, h: 14 }
+          ],
+          orbs: [
+            { x: 302, y: 1050 },
+            { x: 302, y: 910 },
+            { x: 590, y: 740 },
+            { x: 645, y: 450 },
+            { x: 460, y: 150 }
+          ]
+        },
+        {
+          name: '8. Chrono Lift',
+          worldW: 920,
+          worldH: 1420,
+          spawn: { x: 448, y: 1320 },
+          goal: { x: 120, y: 120, r: 22 },
+          platforms: [
+            { x: 0, y: 1380, w: 920, h: 40 },
+            { x: 0, y: 0, w: 32, h: 1420 },
+            { x: 888, y: 0, w: 32, h: 1420 },
+            { x: 0, y: 0, w: 920, h: 32 },
+            // Center start pad
+            { x: 370, y: 1340, w: 180, h: 40 },
+            // Synchronized side elevators
+            { x: 240, y: 1050, w: 34, h: 220, dx: 0, dy: -120, speed: 1.5, phase: 0 },
+            { x: 646, y: 930, w: 34, h: 220, dx: 0, dy: 120, speed: 1.5, phase: 0 },
+            // Center pillar
+            { x: 443, y: 760, w: 34, h: 340 },
+            // Horizontal shuttle walls
+            { x: 190, y: 550, w: 34, h: 210, dx: 110, dy: 0, speed: 1.7, phase: 0.5 },
+            { x: 690, y: 550, w: 34, h: 210, dx: -110, dy: 0, speed: 1.7, phase: 0.5 },
+            // Upper static & moving combo
+            { x: 443, y: 310, w: 34, h: 240 },
+            { x: 270, y: 230, w: 34, h: 220, dx: 0, dy: -80, speed: 1.8, phase: 1.1 },
+            // Goal platform
+            { x: 32, y: 170, w: 180, h: 28 }
+          ],
+          hazards: [
+            { x: 32, y: 1364, w: 338, h: 16 },
+            { x: 550, y: 1364, w: 338, h: 16 },
+            { x: 431, y: 830, w: 12, h: 90 },
+            { x: 477, y: 830, w: 12, h: 90 },
+            { x: 431, y: 360, w: 12, h: 80 }
+          ],
+          orbs: [
+            { x: 345, y: 1080 },
+            { x: 575, y: 980 },
+            { x: 350, y: 630 },
+            { x: 560, y: 630 },
+            { x: 360, y: 310 }
+          ]
+        },
+        {
+          name: '9. Zenith',
+          worldW: 940,
+          worldH: 1520,
+          spawn: { x: 800, y: 1420 },
+          goal: { x: 470, y: 105, r: 24 },
+          platforms: [
+            { x: 0, y: 1480, w: 940, h: 40 },
+            { x: 0, y: 0, w: 32, h: 1520 },
+            { x: 908, y: 0, w: 32, h: 1520 },
+            { x: 0, y: 0, w: 940, h: 32 },
+            // Bottom-right start
+            { x: 740, y: 1440, w: 168, h: 40 },
+            // Right-to-left lower ascent
+            { x: 640, y: 1180, w: 34, h: 220 },
+            { x: 470, y: 1060, w: 34, h: 230 },
+            { x: 300, y: 940, w: 34, h: 240 },
+            // Left rest ledge
+            { x: 32, y: 940, w: 150, h: 26 },
+            // Mid-level moving shuttle & static spine
+            { x: 180, y: 670, w: 34, h: 210, dx: 0, dy: -90, speed: 1.8, phase: 0 },
+            { x: 350, y: 540, w: 34, h: 260 },
+            { x: 530, y: 460, w: 34, h: 260, dx: 90, dy: 0, speed: 1.6, phase: 0.8 },
+            // Upper twin-shaft to crown
+            { x: 340, y: 120, w: 32, h: 240 },
+            { x: 568, y: 120, w: 32, h: 240 },
+            // Crown goal platform
+            { x: 390, y: 160, w: 160, h: 26 }
+          ],
+          hazards: [
+            { x: 32, y: 1464, w: 708, h: 16 },
+            { x: 458, y: 1120, w: 12, h: 90 },
+            { x: 288, y: 1000, w: 12, h: 90 },
+            { x: 338, y: 600, w: 12, h: 90 },
+            { x: 372, y: 32, w: 196, h: 14 }
+          ],
+          orbs: [
+            { x: 560, y: 1210 },
+            { x: 390, y: 1080 },
+            { x: 110, y: 880 },
+            { x: 270, y: 670 },
+            { x: 450, y: 510 },
+            { x: 470, y: 230 }
+          ]
+        },
+        {
+          name: '10. Ricochet',
+          worldW: 920,
+          worldH: 1460,
+          spawn: { x: 100, y: 1360 },
+          goal: { x: 780, y: 115, r: 22 },
+          platforms: [
+            { x: 0, y: 1420, w: 920, h: 40 },
+            { x: 0, y: 0, w: 32, h: 1460 },
+            { x: 888, y: 0, w: 32, h: 1460 },
+            { x: 0, y: 0, w: 920, h: 32 },
+            // Start pad
+            { x: 32, y: 1380, w: 140, h: 40 },
+            // Floating bounce blocks (lower-to-mid diagonal chain)
+            { x: 230, y: 1200, w: 34, h: 140 },
+            { x: 390, y: 1100, w: 34, h: 140 },
+            { x: 550, y: 1000, w: 34, h: 140 },
+            { x: 710, y: 880, w: 34, h: 160 },
+            // Mid rest perch
+            { x: 744, y: 880, w: 144, h: 26 },
+            // Reverse bounce chain (right-to-left)
+            { x: 590, y: 670, w: 34, h: 150 },
+            { x: 430, y: 570, w: 34, h: 150 },
+            { x: 270, y: 470, w: 34, h: 150 },
+            // Left vertical booster & top sprint
+            { x: 120, y: 210, w: 34, h: 220 },
+            { x: 280, y: 170, w: 34, h: 200 },
+            { x: 460, y: 200, w: 120, h: 24 },
+            { x: 700, y: 165, w: 188, h: 28 }
+          ],
+          hazards: [
+            { x: 172, y: 1404, w: 716, h: 16 },
+            { x: 378, y: 1130, w: 12, h: 70 },
+            { x: 418, y: 600, w: 12, h: 70 },
+            { x: 314, y: 32, w: 140, h: 14 }
+          ],
+          orbs: [
+            { x: 310, y: 1210 },
+            { x: 630, y: 1000 },
+            { x: 510, y: 670 },
+            { x: 200, y: 310 },
+            { x: 520, y: 150 }
+          ]
+        },
+        {
+          name: '11. Clockwork',
+          worldW: 940,
+          worldH: 1500,
+          spawn: { x: 458, y: 1400 },
+          goal: { x: 470, y: 110, r: 22 },
+          platforms: [
+            { x: 0, y: 1460, w: 940, h: 40 },
+            { x: 0, y: 0, w: 32, h: 1500 },
+            { x: 908, y: 0, w: 32, h: 1500 },
+            { x: 0, y: 0, w: 940, h: 32 },
+            // Center start
+            { x: 380, y: 1420, w: 180, h: 40 },
+            // Interlocking moving pillars
+            { x: 250, y: 1150, w: 34, h: 200, dx: 0, dy: -100, speed: 1.6, phase: 0 },
+            { x: 656, y: 1050, w: 34, h: 200, dx: 0, dy: 100, speed: 1.6, phase: 0 },
+            { x: 453, y: 920, w: 34, h: 260, dx: 90, dy: 0, speed: 1.4, phase: 0.4 },
+            // Mid-level horizontal gates
+            { x: 180, y: 700, w: 34, h: 210, dx: 110, dy: 0, speed: 1.7, phase: 1.2 },
+            { x: 726, y: 700, w: 34, h: 210, dx: -110, dy: 0, speed: 1.7, phase: 1.2 },
+            // Static twin spiked chimney
+            { x: 350, y: 310, w: 34, h: 320 },
+            { x: 556, y: 310, w: 34, h: 320 },
+            // Moving crown elevator
+            { x: 453, y: 230, w: 34, h: 150, dx: 0, dy: -65, speed: 2.0, phase: 0 },
+            // Summit platform
+            { x: 380, y: 155, w: 180, h: 26 }
+          ],
+          hazards: [
+            { x: 32, y: 1444, w: 348, h: 16 },
+            { x: 560, y: 1444, w: 348, h: 16 },
+            { x: 338, y: 400, w: 12, h: 90 },
+            { x: 590, y: 400, w: 12, h: 90 },
+            { x: 384, y: 510, w: 12, h: 60 },
+            { x: 544, y: 370, w: 12, h: 60 }
+          ],
+          orbs: [
+            { x: 355, y: 1160 },
+            { x: 585, y: 1080 },
+            { x: 320, y: 760 },
+            { x: 620, y: 760 },
+            { x: 470, y: 450 }
+          ]
+        },
+        {
+          name: '12. Olympus',
+          worldW: 960,
+          worldH: 1620,
+          spawn: { x: 468, y: 1520 },
+          goal: { x: 480, y: 105, r: 24 },
+          platforms: [
+            { x: 0, y: 1580, w: 960, h: 40 },
+            { x: 0, y: 0, w: 32, h: 1620 },
+            { x: 928, y: 0, w: 32, h: 1620 },
+            { x: 0, y: 0, w: 960, h: 32 },
+            // Center start pad
+            { x: 390, y: 1540, w: 180, h: 40 },
+            // Lower twin-wall climb
+            { x: 260, y: 1260, w: 34, h: 240 },
+            { x: 666, y: 1260, w: 34, h: 240 },
+            { x: 463, y: 1120, w: 34, h: 280 },
+            // Moving outer elevators
+            { x: 130, y: 920, w: 34, h: 200, dx: 0, dy: -110, speed: 1.7, phase: 0 },
+            { x: 796, y: 920, w: 34, h: 200, dx: 0, dy: -110, speed: 1.7, phase: 1.5 },
+            // High-wire suspended blocks
+            { x: 290, y: 700, w: 34, h: 160 },
+            { x: 463, y: 600, w: 34, h: 180, dx: 0, dy: -70, speed: 1.9, phase: 0.4 },
+            { x: 636, y: 700, w: 34, h: 160 },
+            // Upper gauntlet walls
+            { x: 230, y: 310, w: 34, h: 260, dx: 85, dy: 0, speed: 1.6, phase: 0 },
+            { x: 696, y: 310, w: 34, h: 260, dx: -85, dy: 0, speed: 1.6, phase: 0 },
+            // Final summit twin pillars
+            { x: 350, y: 110, w: 32, h: 210 },
+            { x: 578, y: 110, w: 32, h: 210 },
+            { x: 400, y: 155, w: 160, h: 26 }
+          ],
+          hazards: [
+            { x: 32, y: 1564, w: 358, h: 16 },
+            { x: 570, y: 1564, w: 358, h: 16 },
+            { x: 451, y: 1190, w: 12, h: 90 },
+            { x: 497, y: 1190, w: 12, h: 90 },
+            { x: 278, y: 740, w: 12, h: 80 },
+            { x: 670, y: 740, w: 12, h: 80 },
+            { x: 382, y: 32, w: 196, h: 14 }
+          ],
+          orbs: [
+            { x: 360, y: 1320 },
+            { x: 600, y: 1320 },
+            { x: 210, y: 920 },
+            { x: 480, y: 540 },
+            { x: 380, y: 360 },
+            { x: 480, y: 225 }
+          ]
+        }
+      ];
+
+      // --- Deterministic Seeded Level Generator (Levels 13–50 + Endless ∞) ---
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      const STAGE_NAMES = [
+        'Frostbite', 'Dynamo', 'Vortex', 'Mirage', 'Cobalt', 'Tempest', 'Prism', 'Catalyst',
+        'Rift', 'Pulse', 'Horizon', 'Obsidian', 'Aether', 'Vector', 'Helix', 'Monolith',
+        'Cipher', 'Solstice', 'Volt', 'Nebula', 'Quasar', 'Vertex', 'Strata', 'Cascade',
+        'Spark', 'Eclipse', 'Reactor', 'Quantum', 'Hyperion', 'Nova', 'Titan', 'Valkyrie',
+        'Sovereign', 'Astral', 'Paragon', 'Omega', 'Infinity', 'Singularity'
+      ];
+
+      function generateProceduralLevel(levelNum, customName, seed) {
+        const rand = mulberry32(seed);
+        const worldW = 920;
+        const difficulty = Math.min(1, (levelNum - 12) / 38);
+        const worldH = Math.round(1320 + difficulty * 560);
+
+        const platforms = [
+          { x: 0, y: worldH - 40, w: worldW, h: 40 },
+          { x: 0, y: 0, w: 32, h: worldH },
+          { x: worldW - 32, y: 0, w: 32, h: worldH },
+          { x: 0, y: 0, w: worldW, h: 32 }
+        ];
+        const hazards = [];
+        const orbs = [];
+
+        const startOnLeft = rand() < 0.5;
+        const startX = startOnLeft ? 32 : worldW - 182;
+        platforms.push({ x: startX, y: worldH - 80, w: 150, h: 40 });
+        const spawn = { x: startX + 62, y: worldH - 120 };
+
+        // Floor hazard outside start pad
+        if (startOnLeft) {
+          hazards.push({ x: 182, y: worldH - 56, w: worldW - 214, h: 16 });
+        } else {
+          hazards.push({ x: 32, y: worldH - 56, w: worldW - 214, h: 16 });
+        }
+
+        let curX = startOnLeft ? 150 : worldW - 184;
+        let curY = worldH - 130;
+        let dir = startOnLeft ? 1 : -1;
+
+        // Climb upward in reachable segments until near top
+        while (curY > 270) {
+          const roll = rand();
+          const stepGap = 135 + Math.round(rand() * 35); // 135..170px horizontal gap (crisp wall-kick)
+          const wallH = 190 + Math.round(rand() * 70);
+          let nextX = curX + dir * stepGap;
+
+          // Bounce direction if close to outer walls
+          if (nextX < 110) {
+            dir = 1;
+            nextX = curX + stepGap;
+          } else if (nextX > worldW - 144) {
+            dir = -1;
+            nextX = curX - stepGap;
+          }
+
+          const nextTop = Math.max(150, curY - (140 + Math.round(rand() * 60)));
+          const seg = { x: nextX, y: nextTop, w: 34, h: Math.min(wallH, curY - nextTop + 95) };
+
+          // Moving wall chance increases with difficulty
+          if (roll < 0.25 + difficulty * 0.25) {
+            if (rand() < 0.55) {
+              seg.dy = -(65 + Math.round(rand() * 45));
+              seg.dx = 0;
+            } else {
+              const swing = 55 + Math.round(rand() * 35);
+              seg.dx = nextX + swing < worldW - 90 ? swing : -swing;
+              seg.dy = 0;
+            }
+            seg.speed = Number((1.35 + difficulty * 0.65).toFixed(2));
+            seg.phase = Number((rand() * 3.14).toFixed(2));
+          } else if (rand() < 0.35 + difficulty * 0.25 && seg.h > 150) {
+            // Add back-side spike strip (never on the side facing curX)
+            const spikeSide = dir > 0 ? seg.x + seg.w : seg.x - 10;
+            hazards.push({ x: spikeSide, y: seg.y + 30, w: 10, h: 70 });
+          }
+
+          platforms.push(seg);
+
+          // Place orb between curX and nextX
+          if (orbs.length < 6 && rand() < 0.65) {
+            orbs.push({
+              x: Math.round((curX + nextX) / 2 + 17),
+              y: Math.round(curY - 55)
+            });
+          }
+
+          curX = nextX;
+          curY = nextTop + 25;
+          if (rand() < 0.4) dir = -dir;
+        }
+
+        // Summit goal platform within easy reach of last wall
+        const goalSide = curX < worldW / 2 ? 1 : -1;
+        const platX = Math.max(48, Math.min(worldW - 218, curX + goalSide * 90));
+        platforms.push({ x: platX, y: 170, w: 170, h: 26 });
+        const goal = { x: platX + 85, y: 120, r: 22 };
+
+        if (orbs.length === 0) {
+          orbs.push({ x: goal.x, y: 205 });
+        }
+
+        return {
+          name: customName,
+          worldW,
+          worldH,
+          spawn,
+          goal,
+          platforms,
+          hazards,
+          orbs
+        };
+      }
+
+      for (let i = 0; i < STAGE_NAMES.length; i++) {
+        const num = 13 + i;
+        LEVELS.push(generateProceduralLevel(num, `${num}. ${STAGE_NAMES[i]}`, 9001 + num * 7919));
+      }
+
+      // --- State ---
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+      const container = document.getElementById('stage-container');
+
+      const keys = { left: false, right: false, jump: false };
+      let jumpPressedThisFrame = false;
+      let jumpReleasedThisFrame = false;
+
+      let currentLevelIdx = 0;
+      let levelTime = 0;
+      let deaths = 0;
+      let levelCleared = false;
+      let paused = false;
+      let animFrameId = null;
+      let lastTimestamp = 0;
+      let elapsedGlobal = 0;
+
+      const bestTimes = (() => {
+        try {
+          return JSON.parse(localStorage.getItem('wj_best_times') || '{}');
+        } catch (_) {
+          return {};
+        }
+      })();
+
+      const player = {
+        x: 100,
+        y: 800,
+        w: 24,
+        h: 30,
+        vx: 0,
+        vy: 0,
+        facing: 1,
+        onGround: false,
+        onWall: 0,
+        coyoteTimer: 0,
+        jumpBufferTimer: 0,
+        wallLockTimer: 0,
+        wallStickTimer: 0,
+        scaleX: 1,
+        scaleY: 1,
+        trail: []
+      };
+
+      let activePlatforms = [];
+      let activeOrbs = [];
+      let activeSequelHazards = [];
+      let particles = [];
+      const camera = { x: 0, y: 0, shake: 0 };
+
+      // --- DOM Refs ---
+      const hudOrbs = document.getElementById('hud-orbs');
+      const hudTime = document.getElementById('hud-time');
+      const hudDeaths = document.getElementById('hud-deaths');
+      const hudBest = document.getElementById('hud-best');
+      const hudLevelName = document.getElementById('hud-level-name');
+      const overlayModal = document.getElementById('overlay-modal');
+      const modalTitle = document.getElementById('modal-title');
+      const modalSubtitle = document.getElementById('modal-subtitle');
+      const modalTime = document.getElementById('modal-time');
+      const modalOrbs = document.getElementById('modal-orbs');
+      const modalDeaths = document.getElementById('modal-deaths');
+      const modalNext = document.getElementById('modal-next');
+      const tunerPanel = document.getElementById('tuner-panel');
+
+      function spawnParticles(x, y, color, count, speed = 160) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = (0.3 + Math.random() * 0.7) * speed;
+          particles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 0.25 + Math.random() * 0.25,
+            maxLife: 0.5,
+            size: 2 + Math.random() * 3,
+            color
+          });
+        }
+      }
+
+      function buildSequelHazards(lvl, levelIndex) {
+        const routeY = Math.max(100, Math.min(lvl.worldH - 120, lvl.spawn.y + (lvl.goal.y - lvl.spawn.y) * 0.45));
+        const centerX = lvl.worldW * (0.42 + (levelIndex % 3) * 0.08);
+        const phase = levelIndex % 6;
+        const hazards = [
+          {
+            kind: 'bomb', x: centerX, y: routeY + 85, radius: 76,
+            phase: 'idle', timer: 2.5 + (levelIndex % 4) * 0.35, fuse: 1.5,
+            activeTime: 0.55, period: 8.5, color: '#fb7185'
+          },
+          {
+            kind: 'projectile', x: 36, y: routeY - 70, startX: 36, startY: routeY - 70,
+            speed: 390, radius: 11, side: levelIndex % 2 ? 'right' : 'left',
+            phase: 'idle', timer: 3.1 + (levelIndex % 3) * 0.45,
+            telegraph: 0.9, period: 5.5, color: '#22d3ee'
+          },
+          phase % 2 === 0
+            ? {
+                kind: 'ring', x: centerX, y: routeY - 35, radius: 360, width: 24,
+                endRadius: 28, speed: 145, phase: 'idle',
+                timer: 4.0 + (levelIndex % 4) * 0.4, telegraph: 1.1,
+                period: 10.5, hitOnce: false, color: '#e879f9'
+              }
+            : {
+                kind: 'pouncer', x: centerX, y: routeY - 35, radius: 15,
+                orbitRadius: 92, orbitAngle: 0, phase: 'idle',
+                timer: 3.8 + (levelIndex % 4) * 0.4, orbitTime: 1.8,
+                windup: 0.65, speed: 570, period: 7.5, color: '#f97316'
+              },
+          phase < 3
+            ? {
+                kind: 'beam', axis: phase === 1 ? 'vertical' : phase === 2 ? 'sweep' : 'horizontal',
+                x: centerX, y: routeY + 155, angle: 0, startAngle: -0.65,
+                endAngle: Math.PI + 0.65, width: 22, phase: 'idle',
+                timer: 5.0 + (levelIndex % 3) * 0.5, telegraph: 1.25,
+                activeTime: 0.72, period: 10.5, color: '#38bdf8'
+              }
+            : {
+                kind: 'grid', x: centerX, y: routeY + 155, size: 125,
+                width: 16, phase: 'idle', timer: 5.0 + (levelIndex % 3) * 0.5,
+                telegraph: 1.25, activeTime: 1.8, period: 11.5, color: '#a78bfa'
+              }
+        ];
+        return hazards;
+      }
+
+      function loadLevel(idx, keepDeaths = false) {
+        currentLevelIdx = idx;
+        const lvl = LEVELS[idx];
+        levelTime = 0;
+        if (!keepDeaths) deaths = 0;
+        levelCleared = false;
+        paused = false;
+        overlayModal.classList.add('hidden');
+
+        activePlatforms = lvl.platforms.map((p) => ({
+          ...p,
+          baseX: p.x,
+          baseY: p.y,
+          prevX: p.x,
+          prevY: p.y
+        }));
+
+        activeOrbs = lvl.orbs.map((o) => ({ ...o, collected: false }));
+        activeSequelHazards = buildSequelHazards(lvl, idx);
+        particles = [];
+        resetPlayer();
+        updateLevelTabs();
+        updateHUD();
+      }
+
+      function resetPlayer() {
+        const lvl = LEVELS[currentLevelIdx];
+        player.x = lvl.spawn.x;
+        player.y = lvl.spawn.y;
+        player.vx = 0;
+        player.vy = 0;
+        player.facing = 1;
+        player.onGround = false;
+        player.onWall = 0;
+        player.coyoteTimer = 0;
+        player.jumpBufferTimer = 0;
+        player.wallLockTimer = 0;
+        player.wallStickTimer = 0;
+        player.scaleX = 1;
+        player.scaleY = 1;
+        player.trail = [];
+        camera.shake = 0;
+      }
+
+      function killPlayer() {
+        AudioFX.die();
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#fb7185', 22, 260);
+        deaths += 1;
+        camera.shake = 8;
+        resetPlayer();
+        updateHUD();
+      }
+
+      const levelDrawer = document.getElementById('level-drawer');
+      const levelGrid = document.getElementById('level-grid');
+
+      function buildLevelGrid() {
+        levelGrid.innerHTML = '';
+        LEVELS.forEach((lvl, idx) => {
+          const btn = document.createElement('button');
+          btn.dataset.level = String(idx);
+          btn.title = lvl.name;
+          btn.textContent = String(idx + 1);
+          btn.className = 'level-btn py-1.5 text-xs font-medium rounded-md transition-colors text-center';
+          btn.addEventListener('click', () => {
+            AudioFX.init();
+            levelDrawer.classList.add('hidden');
+            loadLevel(idx, false);
+          });
+          levelGrid.appendChild(btn);
+        });
+      }
+
+      function updateLevelTabs() {
+        document.querySelectorAll('.level-btn').forEach((btn) => {
+          const idx = Number(btn.dataset.level);
+          const isCurrent = idx === currentLevelIdx;
+          const hasBest = typeof bestTimes[idx] === 'number';
+          btn.className = 'level-btn py-1.5 text-xs font-medium rounded-md transition-colors text-center ' +
+            (isCurrent
+              ? 'bg-sky-500 text-slate-950 font-bold shadow-sm'
+              : hasBest
+                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25'
+                : 'bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700');
+        });
+      }
+
+      function updateHUD() {
+        const collected = activeOrbs.filter((o) => o.collected).length;
+        hudOrbs.textContent = `${collected}/${activeOrbs.length}`;
+        hudTime.textContent = `${levelTime.toFixed(2)}s`;
+        hudDeaths.textContent = String(deaths);
+        const best = bestTimes[currentLevelIdx];
+        hudBest.textContent = typeof best === 'number' ? `${best.toFixed(2)}s` : '--';
+        if (hudLevelName) hudLevelName.textContent = LEVELS[currentLevelIdx].name;
+      }
+
+      function aabb(a, b) {
+        return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+      }
+
+      function pointSegmentDistance(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lengthSquared = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lengthSquared));
+        return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+      }
+
+      function sequelBeamEnds(hazard, lvl) {
+        const length = Math.hypot(lvl.worldW, lvl.worldH) * 1.4;
+        return {
+          x1: hazard.x - Math.cos(hazard.angle) * length,
+          y1: hazard.y - Math.sin(hazard.angle) * length,
+          x2: hazard.x + Math.cos(hazard.angle) * length,
+          y2: hazard.y + Math.sin(hazard.angle) * length
+        };
+      }
+
+      function updateSequelHazards(dt, lvl) {
+        const px = player.x + player.w / 2;
+        const py = player.y + player.h / 2;
+        for (const hazard of activeSequelHazards) {
+          hazard.timer -= dt;
+          if (hazard.phase === 'idle' && hazard.timer <= 0) {
+            hazard.phase = hazard.kind === 'pouncer' ? 'orbit' : 'warning';
+            hazard.timer = hazard.kind === 'pouncer'
+              ? hazard.orbitTime
+              : hazard.telegraph || hazard.fuse;
+            hazard.hitOnce = false;
+            if (hazard.kind === 'projectile') {
+              hazard.startX = hazard.side === 'left' ? 36 : lvl.worldW - 36;
+              hazard.startY = hazard.y;
+            }
+          } else if (hazard.phase === 'warning' && hazard.timer <= 0) {
+            if (hazard.kind === 'bomb') {
+              hazard.phase = 'active';
+              hazard.timer = hazard.activeTime;
+            } else if (hazard.kind === 'pouncer') {
+              hazard.phase = 'lunge';
+              const angle = Math.atan2(hazard.targetY - hazard.y, hazard.targetX - hazard.x);
+              hazard.vx = Math.cos(angle) * hazard.speed;
+              hazard.vy = Math.sin(angle) * hazard.speed;
+            } else if (hazard.kind === 'projectile') {
+              hazard.phase = 'active';
+              const angle = Math.atan2(py - hazard.startY, px - hazard.startX);
+              hazard.x = hazard.startX;
+              hazard.y = hazard.startY;
+              hazard.vx = Math.cos(angle) * hazard.speed;
+              hazard.vy = Math.sin(angle) * hazard.speed;
+            } else if (hazard.kind === 'ring') {
+              hazard.phase = 'active';
+              hazard.radius = 360;
+            } else if (hazard.kind === 'beam' || hazard.kind === 'grid') {
+              hazard.phase = 'active';
+              hazard.timer = hazard.activeTime;
+            }
+          } else if (hazard.phase === 'orbit' && hazard.timer <= 0) {
+            hazard.phase = 'warning';
+            hazard.timer = hazard.windup;
+            hazard.targetX = px;
+            hazard.targetY = py;
+            hazard.orbitAngle = Math.atan2(hazard.y - py, hazard.x - px);
+          }
+
+          if (hazard.phase === 'orbit') {
+            hazard.orbitAngle += dt * 4.2;
+            hazard.x = px + Math.cos(hazard.orbitAngle) * hazard.orbitRadius;
+            hazard.y = py + Math.sin(hazard.orbitAngle) * hazard.orbitRadius;
+          } else if (hazard.phase === 'lunge' || (hazard.kind === 'projectile' && hazard.phase === 'active')) {
+            hazard.x += hazard.vx * dt;
+            hazard.y += hazard.vy * dt;
+            if (hazard.x < 0 || hazard.x > lvl.worldW || hazard.y < 0 || hazard.y > lvl.worldH) {
+              hazard.phase = 'idle';
+              hazard.timer = hazard.period;
+            }
+          } else if (hazard.kind === 'ring' && hazard.phase === 'active') {
+            const distance = Math.hypot(px - hazard.x, py - hazard.y);
+            hazard.radius -= hazard.speed * dt;
+            if (!hazard.hitOnce && Math.abs(distance - hazard.radius) < hazard.speed * dt + hazard.width / 2 + 14) {
+              killPlayer();
+              return true;
+            }
+            if (hazard.radius <= hazard.endRadius) {
+              hazard.phase = 'idle';
+              hazard.timer = hazard.period;
+            }
+          } else if (hazard.kind === 'beam' && hazard.phase === 'active') {
+            if (hazard.axis === 'sweep') {
+              const progress = 1 - hazard.timer / hazard.activeTime;
+              hazard.angle = hazard.startAngle + (hazard.endAngle - hazard.startAngle) * Math.max(0, Math.min(1, progress));
+            } else {
+              hazard.angle = hazard.axis === 'vertical' ? Math.PI / 2 : 0;
+            }
+            const ends = sequelBeamEnds(hazard, lvl);
+            if (pointSegmentDistance(px, py, ends.x1, ends.y1, ends.x2, ends.y2) < hazard.width / 2 + 12) {
+              killPlayer();
+              return true;
+            }
+          } else if (hazard.kind === 'grid' && hazard.phase === 'active') {
+            const inGrid = Math.abs(px - hazard.x) <= hazard.size && Math.abs(py - hazard.y) <= hazard.size;
+            const tolerance = hazard.width / 2 + 12;
+            const crossesLine = Math.abs(px - hazard.x) < tolerance
+              || Math.abs(py - hazard.y) < tolerance
+              || Math.abs(Math.abs(px - hazard.x) - hazard.size) < tolerance
+              || Math.abs(Math.abs(py - hazard.y) - hazard.size) < tolerance;
+            if (inGrid && crossesLine) {
+              killPlayer();
+              return true;
+            }
+          }
+
+          if ((hazard.kind === 'bomb' && hazard.phase === 'active'
+            && Math.hypot(px - hazard.x, py - hazard.y) < hazard.radius + 12)
+            || ((hazard.kind === 'projectile' || hazard.kind === 'pouncer')
+              && (hazard.phase === 'active' || hazard.phase === 'lunge')
+              && Math.hypot(px - hazard.x, py - hazard.y) < hazard.radius + 13)) {
+            killPlayer();
+            return true;
+          }
+
+          if ((hazard.kind === 'bomb' || hazard.kind === 'beam' || hazard.kind === 'grid')
+            && hazard.phase === 'active' && hazard.timer <= 0) {
+            hazard.phase = 'idle';
+            hazard.timer = hazard.period;
+          } else if (hazard.kind === 'projectile' && hazard.phase === 'active'
+            && (hazard.x < 0 || hazard.x > lvl.worldW || hazard.y < 0 || hazard.y > lvl.worldH)) {
+            hazard.phase = 'idle';
+            hazard.timer = hazard.period;
+          } else if (hazard.kind === 'pouncer' && hazard.phase === 'lunge'
+            && (hazard.x < 0 || hazard.x > lvl.worldW || hazard.y < 0 || hazard.y > lvl.worldH)) {
+            hazard.phase = 'idle';
+            hazard.timer = hazard.period;
+          }
+        }
+        return false;
+      }
+
+      function stepPhysics(dt) {
+        if (levelCleared || paused) return;
+
+        const lvl = LEVELS[currentLevelIdx];
+        levelTime += dt;
+        elapsedGlobal += dt;
+
+        // Update moving platforms
+        for (const p of activePlatforms) {
+          p.prevX = p.x;
+          p.prevY = p.y;
+          if (p.dx || p.dy) {
+            const offset = Math.sin(elapsedGlobal * (p.speed || 1) + (p.phase || 0)) * 0.5 + 0.5;
+            p.x = p.baseX + (p.dx || 0) * offset;
+            p.y = p.baseY + (p.dy || 0) * offset;
+          }
+        }
+
+        // Input direction
+        let moveDir = 0;
+        if (keys.left) moveDir -= 1;
+        if (keys.right) moveDir += 1;
+
+        if (player.wallLockTimer > 0) {
+          player.wallLockTimer = Math.max(0, player.wallLockTimer - dt);
+        } else {
+          if (moveDir !== 0) {
+            player.facing = moveDir;
+            const accel = player.onGround ? physics.moveAccel : physics.airAccel;
+            player.vx += moveDir * accel * dt;
+            if (Math.abs(player.vx) > physics.maxSpeedX) {
+              player.vx = Math.sign(player.vx) * physics.maxSpeedX;
+            }
+          } else {
+            const decel = player.onGround ? physics.friction : physics.friction * 0.45;
+            if (Math.abs(player.vx) <= decel * dt) {
+              player.vx = 0;
+            } else {
+              player.vx -= Math.sign(player.vx) * decel * dt;
+            }
+          }
+        }
+
+        // Coyote & jump buffer timers
+        if (player.onGround) {
+          player.coyoteTimer = physics.coyoteTime;
+        } else {
+          player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+        }
+
+        if (jumpPressedThisFrame) {
+          player.jumpBufferTimer = physics.jumpBuffer;
+        } else {
+          player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
+        }
+
+        // Execute Jump or Wall-Kick
+        if (player.jumpBufferTimer > 0) {
+          if (player.coyoteTimer > 0) {
+            player.vy = -physics.jumpVel;
+            player.onGround = false;
+            player.coyoteTimer = 0;
+            player.jumpBufferTimer = 0;
+            player.scaleX = 0.78;
+            player.scaleY = 1.24;
+            AudioFX.jump();
+            spawnParticles(player.x + player.w / 2, player.y + player.h, '#38bdf8', 7, 110);
+          } else if (player.onWall !== 0) {
+            player.vx = -player.onWall * physics.wallKickX;
+            player.vy = -physics.jumpVel * 0.94;
+            player.facing = -player.onWall;
+            player.wallLockTimer = physics.wallLockTime;
+            player.jumpBufferTimer = 0;
+            player.scaleX = 0.75;
+            player.scaleY = 1.26;
+            AudioFX.wallKick();
+            const wallX = player.onWall === 1 ? player.x + player.w : player.x;
+            spawnParticles(wallX, player.y + player.h * 0.5, '#7dd3fc', 11, 170);
+          }
+        }
+
+        // Variable jump height
+        if (jumpReleasedThisFrame && player.vy < -140) {
+          player.vy *= 0.52;
+        }
+
+        // Gravity & Wall Slide
+        player.vy += physics.gravity * dt;
+        if (player.onWall !== 0 && !player.onGround && player.vy > 0) {
+          const pushingWall = (player.onWall === 1 && keys.right) || (player.onWall === -1 && keys.left);
+          const cap = pushingWall ? physics.wallSlideMax : physics.wallSlideMax * 1.45;
+          if (player.vy > cap) player.vy = cap;
+          AudioFX.slideTick(performance.now());
+          if (Math.random() < 0.45) {
+            const wallX = player.onWall === 1 ? player.x + player.w : player.x;
+            particles.push({
+              x: wallX,
+              y: player.y + player.h * 0.3 + Math.random() * player.h * 0.5,
+              vx: -player.onWall * (20 + Math.random() * 40),
+              vy: -20 - Math.random() * 30,
+              life: 0.2,
+              maxLife: 0.2,
+              size: 2.5,
+              color: '#bae6fd'
+            });
+          }
+        }
+        if (player.vy > 1050) player.vy = 1050;
+
+        // Horizontal Movement & Collision
+        player.x += player.vx * dt;
+        player.onWall = 0;
+        for (const p of activePlatforms) {
+          if (aabb(player, p)) {
+            if (player.vx > 0) {
+              player.x = p.x - player.w;
+              player.vx = 0;
+              player.onWall = 1;
+            } else if (player.vx < 0) {
+              player.x = p.x + p.w;
+              player.vx = 0;
+              player.onWall = -1;
+            }
+          }
+        }
+
+        // Check wall proximity within 2px for reliable wall-kick feel
+        if (player.onWall === 0 && !player.onGround) {
+          const probeRight = { x: player.x + player.w, y: player.y + 4, w: 2, h: player.h - 8 };
+          const probeLeft = { x: player.x - 2, y: player.y + 4, w: 2, h: player.h - 8 };
+          for (const p of activePlatforms) {
+            if (aabb(probeRight, p)) { player.onWall = 1; break; }
+            if (aabb(probeLeft, p)) { player.onWall = -1; break; }
+          }
+        }
+
+        // Vertical Movement & Collision
+        const wasOnGround = player.onGround;
+        player.y += player.vy * dt;
+        player.onGround = false;
+        let standingPlatform = null;
+
+        for (const p of activePlatforms) {
+          if (aabb(player, p)) {
+            if (player.vy > 0) {
+              player.y = p.y - player.h;
+              if (!wasOnGround && player.vy > 220) {
+                player.scaleX = 1.25;
+                player.scaleY = 0.78;
+                spawnParticles(player.x + player.w / 2, player.y + player.h, '#94a3b8', 5, 80);
+              }
+              player.vy = 0;
+              player.onGround = true;
+              standingPlatform = p;
+            } else if (player.vy < 0) {
+              player.y = p.y + p.h;
+              player.vy = 0;
+            }
+          }
+        }
+
+        // Carry player with moving platform
+        if (standingPlatform && (standingPlatform.dx || standingPlatform.dy)) {
+          player.x += standingPlatform.x - standingPlatform.prevX;
+          player.y += standingPlatform.y - standingPlatform.prevY;
+        }
+
+        // Squash & stretch recovery
+        player.scaleX += (1 - player.scaleX) * Math.min(1, dt * 16);
+        player.scaleY += (1 - player.scaleY) * Math.min(1, dt * 16);
+
+        // Motion trail
+        player.trail.push({ x: player.x + player.w / 2, y: player.y + player.h / 2, alpha: 0.45 });
+        if (player.trail.length > 9) player.trail.shift();
+        for (const t of player.trail) t.alpha *= 0.84;
+
+        if (updateSequelHazards(dt, lvl)) return;
+
+        // Hazard collisions
+        for (const h of lvl.hazards) {
+          if (aabb(player, h)) {
+            killPlayer();
+            return;
+          }
+        }
+
+        // Orb pickups
+        const cx = player.x + player.w / 2;
+        const cy = player.y + player.h / 2;
+        for (const o of activeOrbs) {
+          if (!o.collected) {
+            const dist = Math.hypot(cx - o.x, cy - o.y);
+            if (dist < 24) {
+              o.collected = true;
+              AudioFX.orb();
+              spawnParticles(o.x, o.y, '#fbbf24', 12, 150);
+            }
+          }
+        }
+
+        // Goal check
+        const gDist = Math.hypot(cx - lvl.goal.x, cy - lvl.goal.y);
+        if (gDist < lvl.goal.r + 16) {
+          levelCleared = true;
+          AudioFX.win();
+          spawnParticles(lvl.goal.x, lvl.goal.y, '#34d399', 28, 240);
+          const prevBest = bestTimes[currentLevelIdx];
+          if (typeof prevBest !== 'number' || levelTime < prevBest) {
+            bestTimes[currentLevelIdx] = levelTime;
+            try {
+              localStorage.setItem('wj_best_times', JSON.stringify(bestTimes));
+            } catch (_) {}
+          }
+          showClearModal();
+        }
+
+        // Update particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vy += 260 * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+
+        if (camera.shake > 0) camera.shake = Math.max(0, camera.shake - dt * 30);
+
+        updateHUD();
+      }
+
+      function showClearModal() {
+        const collected = activeOrbs.filter((o) => o.collected).length;
+        modalTitle.textContent = `${LEVELS[currentLevelIdx].name} Complete!`;
+        modalSubtitle.textContent = collected === activeOrbs.length
+          ? 'All energy orbs collected!'
+          : 'Try grabbing every orb on your next run.';
+        modalTime.textContent = `${levelTime.toFixed(2)}s`;
+        modalOrbs.textContent = `${collected}/${activeOrbs.length}`;
+        modalDeaths.textContent = String(deaths);
+        modalNext.textContent = currentLevelIdx < LEVELS.length - 1 ? 'Next Level' : 'Next Endless (∞)';
+        overlayModal.classList.remove('hidden');
+      }
+
+      // --- Rendering ---
+      function resizeCanvas() {
+        const rect = container.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function render() {
+        const rect = container.getBoundingClientRect();
+        const vw = rect.width;
+        const vh = rect.height;
+        const lvl = LEVELS[currentLevelIdx];
+
+        ctx.fillStyle = '#0b0f19';
+        ctx.fillRect(0, 0, vw, vh);
+
+        const scale = Math.min(vw / lvl.worldW, 1.15);
+        const scaledWorldW = lvl.worldW * scale;
+        const offsetX = (vw - scaledWorldW) * 0.5;
+
+        const targetCamY = (player.y + player.h / 2) * scale - vh * 0.52;
+        const maxCamY = Math.max(0, lvl.worldH * scale - vh);
+        camera.y += (Math.max(0, Math.min(maxCamY, targetCamY)) - camera.y) * 0.14;
+
+        const shakeX = camera.shake ? (Math.random() - 0.5) * camera.shake : 0;
+        const shakeY = camera.shake ? (Math.random() - 0.5) * camera.shake : 0;
+
+        ctx.save();
+        ctx.translate(offsetX + shakeX, -camera.y + shakeY);
+        ctx.scale(scale, scale);
+
+        // Background grid
+        ctx.strokeStyle = 'rgba(51, 65, 85, 0.22)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= lvl.worldW; gx += 80) {
+          ctx.beginPath();
+          ctx.moveTo(gx, 0);
+          ctx.lineTo(gx, lvl.worldH);
+          ctx.stroke();
+        }
+        for (let gy = 0; gy <= lvl.worldH; gy += 80) {
+          ctx.beginPath();
+          ctx.moveTo(0, gy);
+          ctx.lineTo(lvl.worldW, gy);
+          ctx.stroke();
+        }
+
+        // Platforms & Walls
+        for (const p of activePlatforms) {
+          const isMoving = Boolean(p.dx || p.dy);
+          ctx.fillStyle = isMoving ? '#1e3a5f' : '#1e293b';
+          ctx.fillRect(p.x, p.y, p.w, p.h);
+          ctx.strokeStyle = isMoving ? '#38bdf8' : '#475569';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
+        }
+
+        // Hazards
+        for (const h of lvl.hazards) {
+          ctx.fillStyle = '#e11d48';
+          ctx.fillRect(h.x, h.y, h.w, h.h);
+          ctx.fillStyle = '#fda4af';
+          ctx.fillRect(h.x, h.y, h.w, 3);
+        }
+
+        for (const h of activeSequelHazards) {
+          ctx.save();
+          ctx.strokeStyle = h.color;
+          ctx.fillStyle = h.color;
+          ctx.shadowColor = h.color;
+          ctx.shadowBlur = 16;
+          if (h.kind === 'bomb') {
+            const warning = h.phase === 'warning';
+            const active = h.phase === 'active';
+            const pulse = 0.5 + Math.sin(elapsedGlobal * 14) * 0.5;
+            if (warning || active) {
+              ctx.globalAlpha = active ? 0.18 : 0.12 + pulse * 0.12;
+              ctx.beginPath();
+              ctx.arc(h.x, h.y, h.radius, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.globalAlpha = 0.85;
+              ctx.lineWidth = active ? 5 : 2;
+              ctx.beginPath();
+              ctx.arc(h.x, h.y, h.radius, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+            ctx.translate(h.x, h.y);
+            ctx.rotate(elapsedGlobal * 2.4);
+            ctx.beginPath();
+            ctx.roundRect(-13 - pulse * 2, -13 - pulse * 2, 26 + pulse * 4, 26 + pulse * 4, 5);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(-4, -18, 8, 7);
+          } else if (h.kind === 'projectile') {
+            if (h.phase === 'warning') {
+              const targetX = player.x + player.w / 2;
+              const targetY = player.y + player.h / 2;
+              ctx.globalAlpha = 0.25;
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.moveTo(h.startX, h.startY);
+              ctx.lineTo(targetX, targetY);
+              ctx.stroke();
+            }
+            if (h.phase === 'active') {
+              ctx.translate(h.x, h.y);
+              ctx.rotate(elapsedGlobal * 8);
+              ctx.beginPath();
+              ctx.moveTo(15, 0);
+              ctx.lineTo(0, -10);
+              ctx.lineTo(-15, 0);
+              ctx.lineTo(0, 10);
+              ctx.closePath();
+              ctx.fill();
+            } else {
+              ctx.globalAlpha = 0.55;
+              ctx.beginPath();
+              ctx.arc(h.startX, h.startY, 8, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else if (h.kind === 'ring') {
+            ctx.globalAlpha = h.phase === 'active' ? 0.85 : h.phase === 'warning' ? 0.25 : 0;
+            ctx.lineWidth = h.phase === 'active' ? h.width : 5;
+            ctx.beginPath();
+            ctx.arc(h.x, h.y, h.phase === 'active' ? h.radius : 360, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.globalAlpha = h.phase === 'warning' ? 0.12 : 0;
+            ctx.beginPath();
+            ctx.arc(h.x, h.y, h.endRadius, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (h.kind === 'pouncer') {
+            if (h.phase === 'orbit') {
+              ctx.globalAlpha = 0.22;
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(player.x + player.w / 2, player.y + player.h / 2, h.orbitRadius, 0, Math.PI * 2);
+              ctx.stroke();
+            } else if (h.phase === 'warning') {
+              ctx.globalAlpha = 0.75;
+              ctx.lineWidth = 4;
+              ctx.beginPath();
+              ctx.moveTo(h.x, h.y);
+              ctx.lineTo(h.targetX, h.targetY);
+              ctx.stroke();
+            }
+            if (h.phase === 'orbit' || h.phase === 'warning' || h.phase === 'lunge') {
+              ctx.globalAlpha = 1;
+              ctx.translate(h.x, h.y);
+              ctx.rotate(Math.atan2(h.vy || 0, h.vx || 1));
+              ctx.beginPath();
+              ctx.moveTo(18, 0);
+              ctx.lineTo(-11, -11);
+              ctx.lineTo(-6, 0);
+              ctx.lineTo(-11, 11);
+              ctx.closePath();
+              ctx.fill();
+            }
+          } else if (h.kind === 'beam') {
+            const warning = h.phase === 'warning';
+            ctx.globalAlpha = warning ? 0.22 : h.phase === 'active' ? 0.85 : 0;
+            ctx.lineWidth = warning ? 4 : h.width;
+            const ends = sequelBeamEnds(h, lvl);
+            ctx.beginPath();
+            ctx.moveTo(ends.x1, ends.y1);
+            ctx.lineTo(ends.x2, ends.y2);
+            ctx.stroke();
+            if (h.phase === 'active') {
+              ctx.globalAlpha = 0.9;
+              ctx.lineWidth = 3;
+              ctx.strokeStyle = '#ffffff';
+              ctx.beginPath();
+              ctx.moveTo(ends.x1, ends.y1);
+              ctx.lineTo(ends.x2, ends.y2);
+              ctx.stroke();
+            }
+          } else if (h.kind === 'grid') {
+            ctx.globalAlpha = h.phase === 'active' ? 0.8 : h.phase === 'warning' ? 0.28 : 0;
+            ctx.lineWidth = h.phase === 'active' ? h.width : 3;
+            ctx.strokeRect(h.x - h.size, h.y - h.size, h.size * 2, h.size * 2);
+            ctx.beginPath();
+            ctx.moveTo(h.x - h.size, h.y);
+            ctx.lineTo(h.x + h.size, h.y);
+            ctx.moveTo(h.x, h.y - h.size);
+            ctx.lineTo(h.x, h.y + h.size);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Orbs
+        for (let i = 0; i < activeOrbs.length; i++) {
+          const o = activeOrbs[i];
+          if (o.collected) continue;
+          const bob = Math.sin(elapsedGlobal * 4 + i) * 4;
+          ctx.save();
+          ctx.translate(o.x, o.y + bob);
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 14, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.arc(0, 0, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Goal Portal
+        ctx.save();
+        ctx.translate(lvl.goal.x, lvl.goal.y);
+        const pulse = 1 + Math.sin(elapsedGlobal * 4.5) * 0.1;
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, lvl.goal.r * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.22)';
+        ctx.beginPath();
+        ctx.arc(0, 0, lvl.goal.r * 0.78, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Player Trail
+        for (const t of player.trail) {
+          ctx.fillStyle = `rgba(56, 189, 248, ${t.alpha * 0.4})`;
+          ctx.fillRect(t.x - 6, t.y - 8, 12, 16);
+        }
+
+        // Player with squash & stretch
+        ctx.save();
+        const px = player.x + player.w / 2;
+        const py = player.y + player.h;
+        ctx.translate(px, py);
+        ctx.scale(player.scaleX, player.scaleY);
+
+        ctx.fillStyle = player.onWall !== 0 && !player.onGround ? '#7dd3fc' : '#38bdf8';
+        ctx.beginPath();
+        ctx.roundRect(-player.w / 2, -player.h, player.w, player.h, 5);
+        ctx.fill();
+
+        ctx.fillStyle = '#0f172a';
+        const eyeOffsetX = player.facing * 4;
+        ctx.fillRect(eyeOffsetX - 4, -player.h + 8, 3, 5);
+        ctx.fillRect(eyeOffsetX + 2, -player.h + 8, 3, 5);
+        ctx.restore();
+
+        // Particles
+        for (const pt of particles) {
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      }
+
+      // --- Main Loop ---
+      function loop(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const rawDt = (timestamp - lastTimestamp) / 1000;
+        lastTimestamp = timestamp;
+        const dt = Math.min(rawDt, 0.033);
+
+        stepPhysics(dt);
+        render();
+
+        jumpPressedThisFrame = false;
+        jumpReleasedThisFrame = false;
+        animFrameId = requestAnimationFrame(loop);
+      }
+
+      // --- Input Handlers ---
+      function triggerJumpDown() {
+        AudioFX.init();
+        if (!keys.jump) jumpPressedThisFrame = true;
+        keys.jump = true;
+      }
+      function triggerJumpUp() {
+        if (keys.jump) jumpReleasedThisFrame = true;
+        keys.jump = false;
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Space', ' '].includes(e.key)) {
+          e.preventDefault();
+        }
+        if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') keys.left = true;
+        if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') keys.right = true;
+        if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp' || e.key === ' ') {
+          triggerJumpDown();
+        }
+        if (e.key === 'r' || e.key === 'R') {
+          loadLevel(currentLevelIdx, false);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') keys.left = false;
+        if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') keys.right = false;
+        if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp' || e.key === ' ') {
+          triggerJumpUp();
+        }
+      });
+
+      function bindHoldButton(el, onDown, onUp) {
+        el.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          AudioFX.init();
+          onDown();
+        });
+        const release = (e) => {
+          e.preventDefault();
+          onUp();
+        };
+        el.addEventListener('pointerup', release);
+        el.addEventListener('pointercancel', release);
+        el.addEventListener('pointerleave', release);
+      }
+
+      bindHoldButton(document.getElementById('touch-left'), () => { keys.left = true; }, () => { keys.left = false; });
+      bindHoldButton(document.getElementById('touch-right'), () => { keys.right = true; }, () => { keys.right = false; });
+      bindHoldButton(document.getElementById('touch-jump'), triggerJumpDown, triggerJumpUp);
+
+      buildLevelGrid();
+
+      function launchEndlessLevel() {
+        AudioFX.init();
+        const nextNum = LEVELS.length + 1;
+        const endlessLvl = generateProceduralLevel(
+          nextNum,
+          `${nextNum}. Endless`,
+          Math.floor(Date.now() % 2147483647)
+        );
+        LEVELS.push(endlessLvl);
+        buildLevelGrid();
+        levelDrawer.classList.add('hidden');
+        loadLevel(LEVELS.length - 1, false);
+      }
+
+      document.getElementById('btn-levels').addEventListener('click', () => {
+        levelDrawer.classList.toggle('hidden');
+      });
+      document.getElementById('btn-close-levels').addEventListener('click', () => {
+        levelDrawer.classList.add('hidden');
+      });
+      document.getElementById('btn-prev-level').addEventListener('click', () => {
+        AudioFX.init();
+        const prevIdx = (currentLevelIdx - 1 + LEVELS.length) % LEVELS.length;
+        loadLevel(prevIdx, false);
+      });
+      document.getElementById('btn-next-level').addEventListener('click', () => {
+        AudioFX.init();
+        if (currentLevelIdx >= LEVELS.length - 1) {
+          launchEndlessLevel();
+        } else {
+          loadLevel(currentLevelIdx + 1, false);
+        }
+      });
+      document.getElementById('btn-endless').addEventListener('click', launchEndlessLevel);
+      document.getElementById('btn-drawer-endless').addEventListener('click', launchEndlessLevel);
+
+      document.getElementById('btn-restart').addEventListener('click', () => {
+        AudioFX.init();
+        loadLevel(currentLevelIdx, false);
+      });
+
+      const btnMute = document.getElementById('btn-mute');
+      btnMute.addEventListener('click', () => {
+        AudioFX.init();
+        AudioFX.muted = !AudioFX.muted;
+        btnMute.textContent = AudioFX.muted ? 'SFX: Off' : 'SFX: On';
+      });
+
+      document.getElementById('btn-tuner').addEventListener('click', () => {
+        tunerPanel.classList.toggle('hidden');
+      });
+
+      function bindSlider(id, valId, key) {
+        const slider = document.getElementById(id);
+        const val = document.getElementById(valId);
+        slider.addEventListener('input', () => {
+          physics[key] = Number(slider.value);
+          val.textContent = slider.value;
+        });
+      }
+      bindSlider('slider-gravity', 'val-gravity', 'gravity');
+      bindSlider('slider-slide', 'val-slide', 'wallSlideMax');
+      bindSlider('slider-kick', 'val-kick', 'wallKickX');
+      bindSlider('slider-jump', 'val-jump', 'jumpVel');
+
+      document.getElementById('btn-tuner-reset').addEventListener('click', () => {
+        Object.assign(physics, DEFAULT_PHYSICS);
+        document.getElementById('slider-gravity').value = physics.gravity;
+        document.getElementById('val-gravity').textContent = physics.gravity;
+        document.getElementById('slider-slide').value = physics.wallSlideMax;
+        document.getElementById('val-slide').textContent = physics.wallSlideMax;
+        document.getElementById('slider-kick').value = physics.wallKickX;
+        document.getElementById('val-kick').textContent = physics.wallKickX;
+        document.getElementById('slider-jump').value = physics.jumpVel;
+        document.getElementById('val-jump').textContent = physics.jumpVel;
+      });
+
+      document.getElementById('modal-retry').addEventListener('click', () => {
+        loadLevel(currentLevelIdx, false);
+      });
+      modalNext.addEventListener('click', () => {
+        if (currentLevelIdx >= LEVELS.length - 1) {
+          launchEndlessLevel();
+        } else {
+          loadLevel(currentLevelIdx + 1, false);
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+        render();
+      });
+
+      window.onload = () => {
+        resizeCanvas();
+        loadLevel(0, false);
+        if (animFrameId) cancelAnimationFrame(animFrameId);
+        animFrameId = requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
